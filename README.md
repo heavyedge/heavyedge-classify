@@ -14,10 +14,24 @@ Python package for probabilistic classification of edge profiles.
 
 HeavyEdge-Classify provides simple command line interfaces:
 
+<!--
+# mod: Document the v2 architecture switch, MiniRocket default, and CPU scope.
+-->
 ```bash
-heavyedge classify-train profiles labels
-heavyedge classify-predict profiles model
+heavyedge classify-train profiles.h5 labels.npy -o model.pkl
+heavyedge classify-predict profiles.h5 model.pkl -o probabilities.npy
 ```
+
+Training uses `minirocket` by default. Select any of the three tsai/PyTorch
+feature extractors with `--architecture`:
+
+```bash
+heavyedge classify-train profiles.h5 labels.npy \
+    --architecture multirocket -o model.pkl
+```
+
+The allowed values are `rocket`, `minirocket`, and `multirocket`. The initial
+tsai/PyTorch implementation performs feature extraction on the CPU only.
 
 Python Runtime API is also provided to incorporate the trained model into other framework.
 Refer to the package documentation for more information.

@@ -25,10 +25,18 @@ Command line
 Command line interface provides pre-defined subroutines for training and prediction.
 It can be invoked by:
 
+..
+   # mod: Explain the architecture option and its current execution scope.
+
 .. code-block:: bash
 
-   heavyedge classify-train <args>
-   heavyedge classify-predict <args>
+   heavyedge classify-train profiles.h5 labels.npy -o model.pkl
+   heavyedge classify-train profiles.h5 labels.npy --architecture rocket -o model.pkl
+   heavyedge classify-predict profiles.h5 model.pkl -o probabilities.npy
+
+The ``--architecture`` choices are ``rocket``, ``minirocket``, and
+``multirocket``. If the option is omitted, ``minirocket`` is used. The initial
+tsai/PyTorch feature-extraction implementation runs on the CPU only.
 
 Refer to help message of each command for their arguments.
 

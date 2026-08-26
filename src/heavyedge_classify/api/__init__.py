@@ -7,7 +7,8 @@ import warnings
 
 import numpy as np
 
-from ..model import minirocket_classifier
+# mod: Use the generalized v2 Rocket-family model factory.
+from ..model import rocket_classifier
 
 __all__ = [
     "classify_train",
@@ -45,6 +46,7 @@ class _LoggerStream(io.TextIOBase):
         self._buf = ""
 
 
+# mod: Document architecture selection at the runtime training API boundary.
 def classify_train(
     profiles,
     labels,
@@ -55,6 +57,7 @@ def classify_train(
     random_state=0,
     logger=lambda x: None,
     n_splits=None,
+    architecture="minirocket",
 ):
     """Train classification model.
 
@@ -85,11 +88,19 @@ def classify_train(
         .. deprecated:: 1.4.0
             The *n_splits* parameter is deprecated and will be removed in a future
             version. Use *cv* instead.
+    architecture : {"rocket", "minirocket", "multirocket"}, default="minirocket"
+        tsai/PyTorch feature extractor. MiniRocket is used when this argument
+        is omitted.
 
     Returns
     -------
     model
         Trained model object.
+
+    Notes
+    -----
+    The initial tsai/PyTorch feature-extraction implementation runs on the CPU.
+    Profile loading and optional area normalization are unchanged.
 
     Examples
     --------
@@ -99,7 +110,7 @@ def classify_train(
     >>> import numpy as np
     >>> profiles = ProfileData(get_sample_path("Profiles.h5"))
     >>> labels = np.load(get_sample_path("labels.npy"))
-    >>> classify_train(profiles, labels)
+    >>> classify_train(profiles, labels, architecture="minirocket")
     CalibratedClassifierCV(...)
     """
     if n_splits is not None:
@@ -117,7 +128,9 @@ def classify_train(
     X, _, _ = profiles[:]
     if normalize:
         X /= np.trapezoid(X, x, axis=1)[..., np.newaxis]
-    model = minirocket_classifier(
+    # mod: Forward architecture without changing profile loading or normalization.
+    model = rocket_classifier(
+        architecture=architecture,
         cv=cv,
         calibration=calibration,
         n_jobs=n_jobs,

@@ -52,6 +52,13 @@ class ClassifyTrainCommand(Command):
             default="sigmoid",
             help="Calibration method for the classifier (default='sigmoid').",
         )
+        # mod: Let classify-train select a tsai Rocket-family architecture.
+        classify.add_argument(
+            "--architecture",
+            choices=["rocket", "minirocket", "multirocket"],
+            default="minirocket",
+            help="Rocket architecture for feature extraction (default='minirocket').",
+        )
         classify.add_argument(
             "--normalized",
             action="store_true",
@@ -115,6 +122,8 @@ class ClassifyTrainCommand(Command):
         model = classify_train(
             profiles,
             labels,
+            # mod: Forward the parsed train-only architecture to the runtime API.
+            architecture=args.architecture,
             cv=args.n_splits,
             calibration=args.calibration,
             normalize=not args.normalized,

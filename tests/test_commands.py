@@ -1,88 +1,9 @@
 import csv
-import os
 import subprocess
 
 import numpy as np
 
-
-def test_train_label_npy(tmp_traindata_path, tmp_path):
-    profile_path, label_npy_path, _ = tmp_traindata_path
-    model_path = tmp_path / "model.pkl"
-    subprocess.run(
-        [
-            "heavyedge",
-            "--log-level=INFO",
-            "classify-train",
-            profile_path,
-            label_npy_path,
-            "--n-splits=2",
-            "-o",
-            model_path,
-        ],
-        check=True,
-    )
-    assert os.path.exists(model_path)
-
-
-def test_train_label_csv(tmp_traindata_path, tmp_path):
-    profile_path, _, label_csv_path = tmp_traindata_path
-    model_path = tmp_path / "model.pkl"
-    subprocess.run(
-        [
-            "heavyedge",
-            "--log-level=INFO",
-            "classify-train",
-            profile_path,
-            label_csv_path,
-            "--n-splits=2",
-            "-o",
-            model_path,
-        ],
-        check=True,
-    )
-    assert os.path.exists(model_path)
-
-
-def test_train_log(tmp_traindata_path, tmp_path):
-    profile_path, label_npy_path, _ = tmp_traindata_path
-    model_path = tmp_path / "model.pkl"
-    result = subprocess.run(
-        [
-            "heavyedge",
-            "--log-level=INFO",
-            "classify-train",
-            profile_path,
-            label_npy_path,
-            "--n-splits=2",
-            "-o",
-            model_path,
-        ],
-        capture_output=True,
-        check=True,
-        text=True,
-    )
-    assert os.path.exists(model_path)
-    assert "[Pipeline]" in result.stderr
-
-
-def test_train_njobs(tmp_traindata_path, tmp_path):
-    profile_path, label_npy_path, _ = tmp_traindata_path
-    model_path = tmp_path / "model.pkl"
-    subprocess.run(
-        [
-            "heavyedge",
-            "--log-level=INFO",
-            "classify-train",
-            profile_path,
-            label_npy_path,
-            "--n-splits=2",
-            "--n-jobs=-1",
-            "-o",
-            model_path,
-        ],
-        check=True,
-    )
-    assert os.path.exists(model_path)
+# mod: Train CLI coverage moved to small in-process tests in test_cli_architecture.py.
 
 
 def test_predict_format_csv(tmp_traindata_path, tmp_model, tmp_path):
@@ -233,47 +154,3 @@ def test_predict_hard_label(tmp_traindata_path, tmp_model, tmp_path):
         ],
         check=True,
     )
-
-
-def test_calibration_methods(tmp_traindata_path, tmp_path):
-    profile_path, label_npy_path, _ = tmp_traindata_path
-
-    for calibration in [
-        "sigmoid",
-        "isotonic",
-        "temperature",
-        "sigmoid_ovo",
-        "isotonic_ovo",
-    ]:
-        model_path = tmp_path / f"model_{calibration}.pkl"
-        subprocess.run(
-            [
-                "heavyedge",
-                "--log-level=INFO",
-                "classify-train",
-                profile_path,
-                label_npy_path,
-                "--n-splits=2",
-                "--calibration",
-                calibration,
-                "-o",
-                model_path,
-            ],
-            check=True,
-        )
-        assert os.path.exists(model_path)
-
-        output_path = tmp_path / f"predictions_{calibration}.csv"
-        subprocess.run(
-            [
-                "heavyedge",
-                "classify-predict",
-                profile_path,
-                model_path,
-                "--label-type",
-                "soft",
-                "-o",
-                output_path,
-            ],
-            check=True,
-        )

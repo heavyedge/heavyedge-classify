@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+<!--
+# mod: Record the v2 model compatibility boundary established by the tsai migration.
+-->
+## [Unreleased]
+
+### Added
+
+- Training now supports `rocket`, `minirocket`, and `multirocket` through the
+  runtime `architecture` argument and CLI `--architecture` option. MiniRocket
+  remains the default.
+
+### Changed
+
+- Python support is now 3.11 through 3.13, with Python 3.12 as the primary
+  development and cross-platform CI version.
+- v2 replaces the aeon feature extractor with the tsai/PyTorch stack. Initial
+  feature extraction is CPU-only.
+- `minirocket_classifier()` was renamed to `rocket_classifier()`; v2 does not
+  provide a compatibility alias.
+- The supported scikit-learn range is now `>=1.8,<2`.
+
+### Removed
+
+- v2 does not load aeon-based v1 pickle files. Run those models in their original
+  repository environment with the fixed v1 requirements.
+- An aeon legacy extra is not provided unless a concrete compatibility need arises.
+
 ## [1.5.0] - 2026-08-20
 
 ### Changed
