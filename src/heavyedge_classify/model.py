@@ -3,7 +3,6 @@
 import numbers
 import warnings
 
-# mod: Add NumPy, PyTorch, and sklearn utilities for the private tsai adapter.
 import numpy as np
 import torch
 from sklearn.base import BaseEstimator, TransformerMixin
@@ -20,7 +19,9 @@ from .calibration import (
 )
 
 # mod: Export the generalized v2 factory without a legacy function alias.
-__all__ = ["rocket_classifier"]
+__all__ = [
+    "rocket_classifier",
+]
 
 
 # mod: Adapt HeavyEdge profiles to tsai's PyTorch Rocket feature extractors.
@@ -28,6 +29,8 @@ class _RocketTransformer(TransformerMixin, BaseEstimator):
     """Private sklearn adapter for tsai's PyTorch Rocket feature extractors."""
 
     _ARCHITECTURES = ("rocket", "minirocket", "multirocket")
+    # mod: Match each tsai extractor's kernel and difference-branch minimum.
+    _MIN_SEQUENCE_LENGTHS = {"rocket": 8, "minirocket": 9, "multirocket": 10}
     _CHUNK_SIZE = 1024
 
     def __init__(
@@ -110,13 +113,14 @@ class _RocketTransformer(TransformerMixin, BaseEstimator):
             raise TypeError("random_state must be an integer or None")
 
         # mod: Keep the public 2D profile input while validating sequence length.
+        minimum_length = self._MIN_SEQUENCE_LENGTHS[self.architecture]
         X = validate_data(
             self,
             X,
             reset=True,
             dtype=np.float32,
             ensure_all_finite=True,
-            ensure_min_features=10,
+            ensure_min_features=minimum_length,
         )
 
         # mod: Convert (samples, length) profiles to tsai's float32 3D input.
@@ -147,7 +151,6 @@ class _RocketTransformer(TransformerMixin, BaseEstimator):
             reset=False,
             dtype=np.float32,
             ensure_all_finite=True,
-            ensure_min_features=10,
         )
 
         # mod: Apply the same automatic input conversion used during fitting.
@@ -228,9 +231,7 @@ def rocket_classifier(
     >>> from heavyedge_classify.samples import get_sample_path
     >>> from heavyedge_classify.model import rocket_classifier
     >>> import numpy as np
-    >>> model = rocket_classifier(
-    ...     architecture="minirocket", cv=5, random_state=42
-    ... )
+    >>> model = rocket_classifier(cv=5, random_state=42)
     >>> X, _, _ = ProfileData(get_sample_path("Profiles.h5"))[:]
     >>> y = np.load(get_sample_path("labels.npy"))
     >>> model.fit(X[:5], y[:5])
