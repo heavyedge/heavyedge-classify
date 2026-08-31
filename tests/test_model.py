@@ -9,7 +9,6 @@ from heavyedge_classify.calibration import (
 )
 from heavyedge_classify.model import rocket_classifier
 
-
 _SMALL_FEATURES = {
     "rocket": 8,
     "minirocket": 84,
