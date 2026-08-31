@@ -9,7 +9,7 @@ from heavyedge_classify.calibration import (
 )
 from heavyedge_classify.model import rocket_classifier
 
-# mod: Keep real model tests small without exposing a public feature-count option.
+
 _SMALL_FEATURES = {
     "rocket": 8,
     "minirocket": 84,
@@ -43,7 +43,6 @@ def _small_classifier(architecture="minirocket", calibration="sigmoid"):
     return model
 
 
-# mod: Fit only three sigmoid architectures plus four extra MiniRocket calibrations.
 @pytest.fixture(scope="module")
 def fitted_models(classification_data):
     X, y = classification_data
@@ -62,7 +61,6 @@ def fitted_models(classification_data):
     return {"architectures": architectures, "calibrations": calibrations}
 
 
-# mod: Exercise all architectures with sigmoid and validate probability output.
 @pytest.mark.parametrize("architecture", _SMALL_FEATURES)
 def test_architecture_models(
     architecture,
@@ -79,7 +77,6 @@ def test_architecture_models(
     np.testing.assert_allclose(probabilities.sum(axis=1), 1)
 
 
-# mod: Exercise every calibration only with the default MiniRocket architecture.
 @pytest.mark.parametrize("calibration", _CALIBRATIONS)
 def test_calibration_methods(calibration, classification_data, fitted_models):
     X, _ = classification_data
@@ -90,7 +87,6 @@ def test_calibration_methods(calibration, classification_data, fitted_models):
     np.testing.assert_allclose(probabilities.sum(axis=1), 1)
 
 
-# mod: Round-trip each fitted architecture and compare classes and prediction shape.
 @pytest.mark.parametrize("architecture", _SMALL_FEATURES)
 def test_model_pickle_round_trip(
     architecture,

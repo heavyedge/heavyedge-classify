@@ -118,7 +118,6 @@ def tmp_traindata_path(tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def tmp_model(tmp_traindata_path, tmp_path_factory):
-    # mod: Build one small reusable model for prediction CLI tests.
     from heavyedge import ProfileData
 
     from heavyedge_classify.model import rocket_classifier

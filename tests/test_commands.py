@@ -3,8 +3,6 @@ import subprocess
 
 import numpy as np
 
-# mod: Train CLI coverage moved to small in-process tests in test_cli_architecture.py.
-
 
 def test_predict_format_csv(tmp_traindata_path, tmp_model, tmp_path):
     profile_path, _, _ = tmp_traindata_path

@@ -7,7 +7,6 @@ import warnings
 
 import numpy as np
 
-# mod: Use the generalized v2 Rocket-family model factory.
 from ..model import rocket_classifier
 
 __all__ = [
@@ -46,7 +45,6 @@ class _LoggerStream(io.TextIOBase):
         self._buf = ""
 
 
-# mod: Document architecture selection at the runtime training API boundary.
 def classify_train(
     profiles,
     labels,
@@ -128,7 +126,6 @@ def classify_train(
     X, _, _ = profiles[:]
     if normalize:
         X /= np.trapezoid(X, x, axis=1)[..., np.newaxis]
-    # mod: Forward architecture without changing profile loading or normalization.
     model = rocket_classifier(
         architecture=architecture,
         cv=cv,

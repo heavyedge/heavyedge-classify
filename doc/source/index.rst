@@ -31,7 +31,6 @@ It can be invoked by:
    heavyedge classify-predict <args>
 
 ..
-   # mod: Document only the new architecture choices, default, and CPU scope.
 
 The ``--architecture`` choices are ``rocket``, ``minirocket``, and
 ``multirocket``. If the option is omitted, ``minirocket`` is used. The initial

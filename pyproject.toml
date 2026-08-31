@@ -10,7 +10,7 @@ authors = [
 ]
 description = "Package to classify edge profiles"
 readme = "README.md"
-# mod: Match the Python range verified with sklearn 1.8 and torch 2.7.
+
 requires-python = ">=3.11,<3.14"
 license = "MIT"
 license-files = [
@@ -30,7 +30,6 @@ classifiers = [
 ]
 dependencies = [
     "heavyedge",
-    # mod: Replace aeon with the verified tsai/PyTorch/sklearn v2 stack.
     "scikit-learn>=1.8,<2",
     "tsai==0.4.1",
     "torch>=2.7,<2.8",

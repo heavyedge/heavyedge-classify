@@ -18,18 +18,15 @@ from .calibration import (
     TemperatureCalibratedClassifierCV,
 )
 
-# mod: Export the generalized v2 factory without a legacy function alias.
 __all__ = [
     "rocket_classifier",
 ]
 
 
-# mod: Adapt HeavyEdge profiles to tsai's PyTorch Rocket feature extractors.
 class _RocketTransformer(TransformerMixin, BaseEstimator):
     """Private sklearn adapter for tsai's PyTorch Rocket feature extractors."""
 
     _ARCHITECTURES = ("rocket", "minirocket", "multirocket")
-    # mod: Match each tsai extractor's kernel and difference-branch minimum.
     _MIN_SEQUENCE_LENGTHS = {"rocket": 8, "minirocket": 9, "multirocket": 10}
     _CHUNK_SIZE = 1024
 
@@ -43,7 +40,6 @@ class _RocketTransformer(TransformerMixin, BaseEstimator):
         self.num_features = num_features
         self.random_state = random_state
 
-    # mod: Load tsai lazily before seeding so first import cannot consume the seed.
     def _get_model_class(self):
         if self.architecture == "rocket":
             from tsai.models.ROCKET_Pytorch import ROCKET
@@ -112,7 +108,6 @@ class _RocketTransformer(TransformerMixin, BaseEstimator):
         ):
             raise TypeError("random_state must be an integer or None")
 
-        # mod: Keep the public 2D profile input while validating sequence length.
         minimum_length = self._MIN_SEQUENCE_LENGTHS[self.architecture]
         X = validate_data(
             self,
@@ -123,10 +118,8 @@ class _RocketTransformer(TransformerMixin, BaseEstimator):
             ensure_min_features=minimum_length,
         )
 
-        # mod: Convert (samples, length) profiles to tsai's float32 3D input.
         X = np.ascontiguousarray(X[:, np.newaxis, :])
 
-        # mod: Seed tsai's global NumPy/PyTorch draws without leaking RNG state.
         model_class = self._get_model_class()
         if self.random_state is None:
             self._fit_model(X, model_class)
@@ -153,16 +146,13 @@ class _RocketTransformer(TransformerMixin, BaseEstimator):
             ensure_all_finite=True,
         )
 
-        # mod: Apply the same automatic input conversion used during fitting.
         X = np.ascontiguousarray(X[:, np.newaxis, :])
 
-        # mod: Bound PyTorch inference memory without adding a public batch option.
         features = []
         self.model_.eval()
         with torch.inference_mode():
             for start in range(0, len(X), self._CHUNK_SIZE):
                 batch = torch.from_numpy(X[start : start + self._CHUNK_SIZE])
-                # mod: Work around tsai 0.4.1 forwarding diff data to branch_x.
                 if self.architecture == "multirocket":
                     output = torch.cat(
                         [
@@ -178,7 +168,6 @@ class _RocketTransformer(TransformerMixin, BaseEstimator):
         return np.concatenate(features, axis=0)
 
 
-# mod: Generalize the public model factory across the three tsai architectures.
 def rocket_classifier(
     architecture="minirocket",
     cv=5,
@@ -237,7 +226,7 @@ def rocket_classifier(
     >>> model.fit(X[:5], y[:5])
     CalibratedClassifierCV(...)
     """
-    # mod: Reject unknown architectures when constructing, before any model fit.
+
     if architecture not in _RocketTransformer._ARCHITECTURES:
         allowed = ", ".join(_RocketTransformer._ARCHITECTURES)
         raise ValueError(
@@ -254,7 +243,7 @@ def rocket_classifier(
             stacklevel=2,
         )
         cv = n_splits
-    # mod: Replace aeon's MiniRocket step with the private tsai/PyTorch adapter.
+
     pipeline = Pipeline(
         [
             (

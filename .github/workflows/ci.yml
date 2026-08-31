@@ -17,7 +17,6 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-          # mod: Cache pip downloads using the project dependency metadata.
           cache: "pip"
           cache-dependency-path: pyproject.toml
 
@@ -45,7 +44,6 @@ jobs:
 
     strategy:
       fail-fast: false
-      # mod: Test Python support on Ubuntu and OS support once on Python 3.12.
       matrix:
         include:
           - os: ubuntu-latest
@@ -59,7 +57,6 @@ jobs:
           - os: macos-latest
             python: "3.12"
 
-    # mod: Keep tsai's optional plotting imports headless on every CI platform.
     env:
       MPLBACKEND: Agg
 
@@ -79,7 +76,6 @@ jobs:
         run: |
           python -m pip install .[test]
 
-      # mod: Fail fast on incompatible or missing installed dependencies.
       - name: check dependencies
         run: |
           python -m pip check
@@ -108,7 +104,6 @@ jobs:
         run: |
           python -m pip install .[doc]
 
-      # mod: Validate the documentation environment before building Sphinx.
       - name: check dependencies
         run: |
           python -m pip check

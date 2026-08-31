@@ -19,9 +19,6 @@ heavyedge classify-train profiles labels
 heavyedge classify-predict profiles model
 ```
 
-<!--
-# mod: Document the new architecture selection without changing existing usage examples.
--->
 Training uses `minirocket` by default. Select any of the three tsai/PyTorch
 feature extractors with `--architecture`:
 

@@ -17,7 +17,6 @@ from heavyedge_classify.calibration import (
 from heavyedge_classify.model import _RocketTransformer, rocket_classifier
 
 
-# mod: Verify the public factory builds the requested private Rocket adapter.
 @pytest.mark.parametrize("architecture", ["rocket", "minirocket", "multirocket"])
 def test_rocket_classifier_pipeline(architecture):
     model = rocket_classifier(architecture=architecture, cv=2)
@@ -29,13 +28,11 @@ def test_rocket_classifier_pipeline(architecture):
     assert isinstance(pipeline.named_steps["classifier"], RidgeClassifierCV)
 
 
-# mod: Reject unsupported public architecture values before fitting.
 def test_rocket_classifier_rejects_unknown_architecture():
     with pytest.raises(ValueError, match="Unsupported architecture"):
         rocket_classifier(architecture="unknown")
 
 
-# mod: Keep all five existing calibration factory branches after generalization.
 @pytest.mark.parametrize(
     ("calibration", "expected_type"),
     [
@@ -54,7 +51,6 @@ def test_rocket_classifier_calibration_branch(calibration, expected_type):
         assert model.method == calibration
 
 
-# mod: Lock None to omission of each tsai constructor's native size argument.
 @pytest.mark.parametrize(
     ("architecture", "size_argument"),
     [
@@ -86,7 +82,6 @@ def test_rocket_transformer_preserves_native_feature_default(
     assert size_argument not in calls[0][1]
 
 
-# mod: Exercise every tsai architecture at its smallest practical test size.
 @pytest.mark.parametrize(
     ("architecture", "num_features", "expected_features"),
     [
@@ -102,7 +97,7 @@ def test_rocket_transformer_contract(
     monkeypatch,
     tmp_path,
 ):
-    # mod: Force tsai's optional plotting imports to use writable headless caches.
+
     monkeypatch.setenv("MPLBACKEND", "Agg")
     monkeypatch.setenv("MPLCONFIGDIR", str(tmp_path / "matplotlib"))
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
@@ -115,7 +110,6 @@ def test_rocket_transformer_contract(
         random_state=7,
     )
 
-    # mod: Verify fit, transform, clone reproducibility, and finite 2D output.
     assert transformer.fit(X) is transformer
     features = transformer.transform(X)
     cloned_features = clone(transformer).fit_transform(X)
@@ -141,12 +135,10 @@ def test_rocket_transformer_contract(
             ).numpy()
         np.testing.assert_allclose(features, expected)
 
-    # mod: Verify fitted PyTorch extractors survive sklearn-style persistence.
     restored = pickle.loads(pickle.dumps(transformer))
     np.testing.assert_allclose(restored.transform(X), features)
 
 
-# mod: Make pre-fit and changed-profile-length failures explicit sklearn errors.
 def test_rocket_transformer_validation(monkeypatch, tmp_path):
     monkeypatch.setenv("MPLBACKEND", "Agg")
     monkeypatch.setenv("MPLCONFIGDIR", str(tmp_path / "matplotlib"))
@@ -162,7 +154,6 @@ def test_rocket_transformer_validation(monkeypatch, tmp_path):
     with pytest.raises(NotFittedError):
         transformer.transform(X)
 
-    # mod: Reject invalid architecture and non-profile 3D input explicitly.
     with pytest.raises(ValueError, match="Unsupported architecture"):
         _RocketTransformer(architecture="unknown").fit(X)
     with pytest.raises(ValueError):
@@ -173,7 +164,6 @@ def test_rocket_transformer_validation(monkeypatch, tmp_path):
         transformer.transform(X[:, :-1])
 
 
-# mod: Confirm calibration clones and fits an independent adapter per CV fold.
 def test_rocket_transformer_calibrated_cv(monkeypatch, tmp_path):
     monkeypatch.setenv("MPLBACKEND", "Agg")
     monkeypatch.setenv("MPLCONFIGDIR", str(tmp_path / "matplotlib"))
