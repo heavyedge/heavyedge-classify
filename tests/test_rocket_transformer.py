@@ -120,7 +120,6 @@ def test_rocket_transformer_contract(
     assert np.isfinite(features).all()
     np.testing.assert_allclose(cloned_features, features)
 
-    # mod: Ensure MultiRocket uses its separately fitted difference branch.
     if architecture == "multirocket":
         batch = torch.from_numpy(
             np.ascontiguousarray(X.astype(np.float32)[:, np.newaxis, :])

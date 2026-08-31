@@ -11,7 +11,6 @@ import pytest
 
 import heavyedge_classify.api as classify_api
 
-# mod: Use private test-only feature sizes for two real CLI training smoke tests.
 _SMALL_FEATURES = {"rocket": 8, "minirocket": 84}
 
 
@@ -26,7 +25,6 @@ class _ProfilesStub:
         return self._X.copy(), None, None
 
 
-# mod: Isolate CLI parsing from optional HeavyEdge I/O dependencies in unit tests.
 def _train_parser(monkeypatch):
     class CommandStub:
         def __init__(self, name, logger):
@@ -63,7 +61,6 @@ def _train_parser(monkeypatch):
     return parser, subparsers, command
 
 
-# mod: Verify architecture choices, default, and terminal help without training.
 def test_classify_train_architecture_parser(monkeypatch):
     parser, subparsers, _ = _train_parser(monkeypatch)
     base_args = ["classify-train", "profiles.h5", "labels.npy"]
@@ -81,7 +78,6 @@ def test_classify_train_architecture_parser(monkeypatch):
         parser.parse_args(base_args + ["--architecture", "unknown"])
 
 
-# mod: Verify NPY/CSV parsing and train options without fitting a model.
 @pytest.mark.parametrize("label_format", ["npy", "csv"])
 def test_classify_train_command_forwards_architecture(
     label_format,
@@ -132,7 +128,6 @@ def test_classify_train_command_forwards_architecture(
     assert output_path.exists()
 
 
-# mod: Train the default and one non-default CLI architecture end to end.
 @pytest.mark.parametrize(
     ("architecture_args", "expected_architecture"),
     [

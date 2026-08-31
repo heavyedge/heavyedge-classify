@@ -22,7 +22,6 @@ class _ModelStub:
         return self
 
 
-# mod: Verify classify_train preserves the default and forwards explicit choices.
 @pytest.mark.parametrize(
     ("call_kwargs", "expected_architecture"),
     [
