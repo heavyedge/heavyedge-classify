@@ -1,0 +1,126 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ${JOB_NAME}
+  namespace: ${KUBE_NAMESPACE}
+  annotations:
+    creator: "${KUBE_USERNAME}"
+spec:
+  ttlSecondsAfterFinished: 1800
+  activeDeadlineSeconds: 3600
+  backoffLimit: 0
+  template:
+    metadata:
+      annotations:
+        sidecar.istio.io/inject: "false"
+        creator: "${KUBE_USERNAME}"
+    spec:
+      nodeSelector:
+        mlx.navercorp.com/zone: ${MLXP_ZONE}
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: build
+          image: ${DOCKER_REGISTRY}/${DOCKER_NAMESPACE}/${IMAGE_NAME}:${IMAGE_TAG}
+          imagePullPolicy: Always
+          resources:
+            requests:
+              memory: "4Gi"
+              cpu: "1"
+              nvidia.com/gpu: "1"
+            limits:
+              memory: "16Gi"
+              cpu: "1"
+              nvidia.com/gpu: "1"
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              job_log_dir="${JOB_LOG_DIR:-/tmp/heavyedge-deploy-logs}"
+              mkdir -p "$job_log_dir"
+              build_log_file="$job_log_dir/gpu-test.log"
+              app_token_log_file="$job_log_dir/github-app-token.log"
+              dispatch_log_file="$job_log_dir/deploy-dispatch.log"
+
+              run_and_log() {
+                command_label="$1"
+                log_file="$2"
+                shift 2
+
+                printf '$ %s\n' "$command_label" | tee "$log_file"
+                status_file="${log_file}.status"
+                rm -f "$status_file"
+                (
+                  "$@"
+                  command_status=$?
+                  printf '%s\n' "$command_status" > "$status_file"
+                  exit "$command_status"
+                ) 2>&1 | tee -a "$log_file"
+                if [ -s "$status_file" ]; then
+                  command_status="$(cat "$status_file")"
+                else
+                  command_status=1
+                fi
+                rm -f "$status_file"
+                return "$command_status"
+              }
+
+              build_status=0
+              run_and_log "sh .github/k8s/build.sh" "$build_log_file" sh .github/k8s/build.sh || build_status=$?
+
+              token_status=0
+              printf '%s\n' '$ sh .github/k8s/app-token.sh' > "$app_token_log_file"
+              GITHUB_APP_TOKEN="$(sh .github/k8s/app-token.sh 2>> "$app_token_log_file")" || token_status=$?
+              cat "$app_token_log_file"
+              export GITHUB_APP_TOKEN
+
+              mlxp_test_conclusion=failure
+              if [ "$build_status" -eq 0 ]; then
+                mlxp_test_conclusion=success
+              fi
+              export MLXP_TEST_CONCLUSION="$mlxp_test_conclusion"
+
+              dispatch_status=0
+              run_and_log "sh .github/scripts/deploy-dispatch.sh" "$dispatch_log_file" sh .github/scripts/deploy-dispatch.sh || dispatch_status=$?
+
+              exit_code=0
+              if [ "$build_status" -ne 0 ]; then
+                exit_code=$((exit_code + 1))
+              fi
+              if [ "$token_status" -ne 0 ]; then
+                exit_code=$((exit_code + 2))
+              fi
+              if [ "$dispatch_status" -ne 0 ]; then
+                exit_code=$((exit_code + 4))
+              fi
+              exit "$exit_code"
+          env:
+            - name: GH_APP_ID
+              valueFrom:
+                secretKeyRef:
+                  name: github-app
+                  key: GH_APP_ID
+            - name: GH_APP_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: github-app
+                  key: GH_APP_PRIVATE_KEY
+            - name: GH_APP_INSTALLATION_ID
+              valueFrom:
+                secretKeyRef:
+                  name: github-app
+                  key: GH_APP_INSTALLATION_ID
+                  optional: true
+            - name: GITHUB_REPOSITORY
+              value: "${GITHUB_REPOSITORY}"
+            - name: GITHUB_DISPATCH_REF
+              value: "${GITHUB_DISPATCH_REF}"
+            - name: MLXP_TEST_CHECK_RUN_ID
+              value: "${MLXP_TEST_CHECK_RUN_ID}"
+            - name: CLEANUP_CHECK_RUN_ID
+              value: "${CLEANUP_CHECK_RUN_ID}"
+            - name: IMAGE_TAG
+              value: "${IMAGE_TAG}"
+            - name: KUBERNETES_JOB_NAME
+              value: "${JOB_NAME}"
+

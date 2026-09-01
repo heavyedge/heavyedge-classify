@@ -1,0 +1,245 @@
+name: MLXP
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  checks: write
+  contents: read
+  packages: write
+
+jobs:
+
+  build-image:
+
+    runs-on: ubuntu-latest
+
+    outputs:
+      tag: ${{ steps.image-metadata.outputs.tag }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ secrets.GHCR_USERNAME }}
+          password: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Set Docker image metadata
+        id: image-metadata
+        shell: bash
+        env:
+          GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          echo "tag=${GIT_SHA::7}-${RUN_ID}-${RUN_ATTEMPT}-dev" >> "$GITHUB_OUTPUT"
+          echo "created=$(date -u +"%Y-%m-%dT%H:%M:%SZ")" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push temporary Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          target: dev
+          platforms: linux/amd64
+          cache-from: type=gha,scope=heavyedge-classify-dev
+          cache-to: type=gha,mode=max,scope=heavyedge-classify-dev
+          build-args: |
+            IMAGE_CREATED=${{ steps.image-metadata.outputs.created }}
+            IMAGE_REVISION=${{ github.event.pull_request.head.sha || github.sha }}
+          tags: ghcr.io/${{ github.repository_owner }}/${{ vars.MLXP_IMAGE_NAME || 'heavyedge-classify' }}:${{ steps.image-metadata.outputs.tag }}
+
+  create-checks:
+
+    needs: build-image
+
+    outputs:
+      mlxp-test-check-run-id: ${{ steps.deploy-checks.outputs.mlxp-test-check-run-id }}
+      cleanup-check-run-id: ${{ steps.deploy-checks.outputs.cleanup-check-run-id }}
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Create GitHub App token for deploy checks
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          permission-checks: write
+
+      - name: Create deploy checks
+        id: deploy-checks
+        uses: actions/github-script@v9
+        env:
+          GITHUB_RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+          script: |
+            const checks = [
+              ['mlxp-test-check-run-id', 'MLXP GPU test', 'MLXP GPU test is queued.'],
+              ['cleanup-check-run-id', 'MLXP Cleanup', 'MLXP cleanup is queued.'],
+            ];
+
+            for (const [outputName, checkName, summary] of checks) {
+              const response = await github.rest.checks.create({
+                ...context.repo,
+                name: checkName,
+                head_sha: process.env.GIT_SHA,
+                status: 'in_progress',
+                started_at: new Date().toISOString(),
+                details_url: process.env.GITHUB_RUN_URL,
+                output: {
+                  title: checkName,
+                  summary,
+                },
+              });
+
+              core.setOutput(outputName, String(response.data.id));
+            }
+
+  deploy:
+
+    needs:
+      - build-image
+      - create-checks
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Configure kubeconfig
+        run: |
+          mkdir -p $HOME/.kube
+          echo "${{ secrets.KUBE_CONFIG }}" | base64 -d > $HOME/.kube/config
+          chmod 600 $HOME/.kube/config
+
+      - name: Create Docker secrets
+        env:
+          DOCKER_REGISTRY: ghcr.io
+          DOCKER_USERNAME: ${{ secrets.GHCR_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.GHCR_TOKEN }}
+          KUBE_NAMESPACE: ${{ secrets.KUBE_NAMESPACE }}
+        run: |
+          kubectl create secret docker-registry regcred \
+            --docker-server="$DOCKER_REGISTRY" \
+            --docker-username="$DOCKER_USERNAME" \
+            --docker-password="$DOCKER_PASSWORD" \
+            --namespace="$KUBE_NAMESPACE" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Create GitHub app secret
+        env:
+          GH_APP_ID: ${{ secrets.GH_APP_ID }}
+          GH_APP_PRIVATE_KEY: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          GH_APP_INSTALLATION_ID: ${{ secrets.GH_APP_INSTALLATION_ID }}
+          KUBE_NAMESPACE: ${{ secrets.KUBE_NAMESPACE }}
+        run: |
+          if [ -z "$GH_APP_ID" ]; then
+            echo "::error::Missing GH_APP_ID secret for GitHub check runs."
+            exit 1
+          fi
+          if [ -z "$GH_APP_PRIVATE_KEY" ]; then
+            echo "::error::Missing GH_APP_PRIVATE_KEY secret for GitHub check runs."
+            exit 1
+          fi
+
+          kubectl create secret generic github-app \
+            --from-literal=GH_APP_ID="$GH_APP_ID" \
+            --from-literal=GH_APP_PRIVATE_KEY="$GH_APP_PRIVATE_KEY" \
+            --from-literal=GH_APP_INSTALLATION_ID="$GH_APP_INSTALLATION_ID" \
+            --namespace="$KUBE_NAMESPACE" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Deploy to Kubernetes
+        shell: bash
+        env:
+          GITHUB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          KUBE_NAMESPACE: ${{ secrets.KUBE_NAMESPACE }}
+          KUBE_USERNAME: ${{ secrets.KUBE_USERNAME }}
+          MLXP_ZONE: ${{ secrets.MLXP_ZONE }}
+          DOCKER_REGISTRY: ghcr.io
+          DOCKER_NAMESPACE: ${{ github.repository_owner }}
+          IMAGE_NAME: ${{ vars.MLXP_IMAGE_NAME || 'heavyedge-classify' }}
+          IMAGE_TAG: ${{ needs.build-image.outputs.tag }}
+          GITHUB_DISPATCH_REF: ${{ github.head_ref || github.ref_name }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          MLXP_TEST_CHECK_RUN_ID: ${{ needs.create-checks.outputs.mlxp-test-check-run-id }}
+          CLEANUP_CHECK_RUN_ID: ${{ needs.create-checks.outputs.cleanup-check-run-id }}
+        run: |
+          job_name="heavyedge-classify-${GITHUB_SHA::7}-${RUN_ID}-${RUN_ATTEMPT}"
+          export JOB_NAME="$job_name"
+          template_vars="$(grep -oE '\$\{[A-Z_][A-Z0-9_]*\}' .github/k8s/job.yaml | sort -u | tr '\n' ' ')"
+          envsubst "$template_vars" < .github/k8s/job.yaml | kubectl apply -f -
+          kubectl wait \
+            --namespace="$KUBE_NAMESPACE" \
+            --for=create \
+            pod \
+            --selector="job-name=${job_name}" \
+            --timeout=120s
+
+  deploy-fallback:
+
+    needs:
+      - build-image
+      - create-checks
+      - deploy
+
+    if: ${{ always() && needs.deploy.result == 'failure' }}
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Create GitHub App token for cleanup dispatch
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          permission-actions: write
+
+      - name: Dispatch MLXP cleanup workflow
+        shell: bash
+        env:
+          GITHUB_APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_DISPATCH_REF: ${{ github.head_ref || github.ref_name }}
+          MLXP_TEST_CHECK_RUN_ID: ${{ needs.create-checks.outputs.mlxp-test-check-run-id }}
+          CLEANUP_CHECK_RUN_ID: ${{ needs.create-checks.outputs.cleanup-check-run-id }}
+          IMAGE_TAG: ${{ needs.build-image.outputs.tag }}
+          MLXP_TEST_CONCLUSION: failure
+        run: |
+          sh .github/scripts/deploy-dispatch.sh
