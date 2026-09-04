@@ -33,6 +33,7 @@ dependencies = [
     "scikit-learn>=1.8,<2",
     "tsai==0.4.1",
     "fastai>=2.8.2,<2.8.6",
+    "plum-dispatch==2.8.0",
     "torch>=2.7,<2.8",
     "packaging",
 ]
