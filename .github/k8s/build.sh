@@ -2,6 +2,11 @@
 
 set -eu
 
+export OMP_NUM_THREADS=1
+export MKL_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+export NUMEXPR_NUM_THREADS=1
+
 if ! uv pip install --system ".[test]"; then
   exit 1
 fi
