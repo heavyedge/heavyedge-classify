@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
 
     outputs:
+      namespace: ${{ steps.image-metadata.outputs.namespace }}
       tag: ${{ steps.image-metadata.outputs.tag }}
 
     steps:
@@ -47,9 +48,11 @@ jobs:
         shell: bash
         env:
           GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
+          echo "namespace=${REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
           echo "tag=${GIT_SHA::7}-${RUN_ID}-${RUN_ATTEMPT}-dev" >> "$GITHUB_OUTPUT"
           echo "created=$(date -u +"%Y-%m-%dT%H:%M:%SZ")" >> "$GITHUB_OUTPUT"
 
@@ -65,7 +68,7 @@ jobs:
           build-args: |
             IMAGE_CREATED=${{ steps.image-metadata.outputs.created }}
             IMAGE_REVISION=${{ github.event.pull_request.head.sha || github.sha }}
-          tags: ghcr.io/${{ github.repository_owner }}/${{ vars.MLXP_IMAGE_NAME || 'heavyedge-classify' }}:${{ steps.image-metadata.outputs.tag }}
+          tags: ghcr.io/${{ steps.image-metadata.outputs.namespace }}/${{ vars.MLXP_IMAGE_NAME || 'heavyedge-classify' }}:${{ steps.image-metadata.outputs.tag }}
 
   create-checks:
 
@@ -187,7 +190,7 @@ jobs:
           KUBE_USERNAME: ${{ secrets.KUBE_USERNAME }}
           MLXP_ZONE: ${{ secrets.MLXP_ZONE }}
           DOCKER_REGISTRY: ghcr.io
-          DOCKER_NAMESPACE: ${{ github.repository_owner }}
+          DOCKER_NAMESPACE: ${{ needs.build-image.outputs.namespace }}
           IMAGE_NAME: ${{ vars.MLXP_IMAGE_NAME || 'heavyedge-classify' }}
           IMAGE_TAG: ${{ needs.build-image.outputs.tag }}
           GITHUB_DISPATCH_REF: ${{ github.head_ref || github.ref_name }}
