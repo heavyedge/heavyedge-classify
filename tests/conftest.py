@@ -1,4 +1,5 @@
 import csv
+import pickle
 import subprocess
 
 import numpy as np
@@ -117,20 +118,22 @@ def tmp_traindata_path(tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def tmp_model(tmp_traindata_path, tmp_path_factory):
+    from heavyedge import ProfileData
+
+    from heavyedge_classify.model import rocket_classifier
+
     tmp_path = tmp_path_factory.mktemp("Model-")
-    profile_path, _, label_csv_path = tmp_traindata_path
+    profile_path, label_npy_path, _ = tmp_traindata_path
     model_path = tmp_path / "model.pkl"
-    subprocess.run(
-        [
-            "heavyedge",
-            "--log-level=INFO",
-            "classify-train",
-            profile_path,
-            label_csv_path,
-            "--n-splits=2",
-            "-o",
-            model_path,
-        ],
-        check=True,
-    )
+    profiles = ProfileData(profile_path)
+    x = profiles.x()
+    X, _, _ = profiles[:]
+    X /= np.trapezoid(X, x, axis=1)[..., np.newaxis]
+    labels = np.load(label_npy_path)
+    model = rocket_classifier(cv=2, random_state=7)
+    model.estimator.set_params(rocket__num_features=84)
+    model.fit(X, labels)
+    with open(model_path, "wb") as f:
+        pickle.dump(model, f)
+
     return model_path

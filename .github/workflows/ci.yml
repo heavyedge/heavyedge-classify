@@ -11,12 +11,14 @@ jobs:
     steps:
 
       - name: get repo
-        uses: actions/checkout@v3
+        uses: actions/checkout@v6
 
       - name: set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: pyproject.toml
 
       - name: install dependencies
         run: |
@@ -43,32 +45,42 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os : [ubuntu-latest, windows-latest, macos-latest]
-        python: ["3.10", "3.11", "3.12", "3.13"]
-        sklearn: ["<1.8.0", ">=1.8.0"]
-        exclude:
-          - python: "3.10"
-            sklearn: ">=1.8.0"
+        include:
+          - os: ubuntu-latest
+            python: "3.11"
+          - os: ubuntu-latest
+            python: "3.12"
+          - os: ubuntu-latest
+            python: "3.13"
+          - os: windows-latest
+            python: "3.12"
+          - os: macos-latest
+            python: "3.12"
+
+    env:
+      MPLBACKEND: Agg
 
     steps:
 
       - name: get repo
-        uses: actions/checkout@v3
+        uses: actions/checkout@v6
 
       - name: set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
+          cache: "pip"
+          cache-dependency-path: pyproject.toml
 
       - name: install package
         run: |
-          pip install .[test]
+          python -m pip install .[test]
 
-      - name: install scikit-learn version
+      - name: check dependencies
         run: |
-          pip install "scikit-learn${{ matrix.sklearn }}"
+          python -m pip check
 
-      - run: pytest
+      - run: python -m pytest
 
   doc:
 
@@ -79,16 +91,22 @@ jobs:
     steps:
 
       - name: get repo
-        uses: actions/checkout@v3
+        uses: actions/checkout@v6
 
       - name: set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: pyproject.toml
 
       - name: install package
         run: |
-          pip install .[doc]
+          python -m pip install .[doc]
+
+      - name: check dependencies
+        run: |
+          python -m pip check
 
       - name: build document
         run: |

@@ -19,6 +19,17 @@ heavyedge classify-train profiles labels
 heavyedge classify-predict profiles model
 ```
 
+Training uses `minirocket` by default. Select any of the three tsai/PyTorch
+feature extractors with `--architecture`:
+
+```bash
+heavyedge classify-train profiles labels \
+    --architecture multirocket -o model.pkl
+```
+
+The allowed values are `rocket`, `minirocket`, and `multirocket`. The initial
+tsai/PyTorch implementation performs feature extraction on the CPU only.
+
 Python Runtime API is also provided to incorporate the trained model into other framework.
 Refer to the package documentation for more information.
 

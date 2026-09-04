@@ -30,6 +30,12 @@ It can be invoked by:
    heavyedge classify-train <args>
    heavyedge classify-predict <args>
 
+..
+
+The ``--architecture`` choices are ``rocket``, ``minirocket``, and
+``multirocket``. If the option is omitted, ``minirocket`` is used. The initial
+tsai/PyTorch feature-extraction implementation runs on the CPU only.
+
 Refer to help message of each command for their arguments.
 
 Python module

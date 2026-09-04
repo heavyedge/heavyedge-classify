@@ -53,6 +53,12 @@ class ClassifyTrainCommand(Command):
             help="Calibration method for the classifier (default='sigmoid').",
         )
         classify.add_argument(
+            "--architecture",
+            choices=["rocket", "minirocket", "multirocket"],
+            default="minirocket",
+            help="Rocket architecture for feature extraction (default='minirocket').",
+        )
+        classify.add_argument(
             "--normalized",
             action="store_true",
             help=(
@@ -115,6 +121,7 @@ class ClassifyTrainCommand(Command):
         model = classify_train(
             profiles,
             labels,
+            architecture=args.architecture,
             cv=args.n_splits,
             calibration=args.calibration,
             normalize=not args.normalized,
