@@ -32,6 +32,7 @@ dependencies = [
     "heavyedge",
     "scikit-learn>=1.8,<2",
     "tsai==0.4.1",
+    "fastai>=2.8.2,<2.8.6",
     "torch>=2.7,<2.8",
     "packaging",
 ]
